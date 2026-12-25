@@ -342,14 +342,25 @@ async function copyLogText(text,btn){
     done(ok);return ok;
   }catch(e){done(false);return false}
 }
+let lastLogLine='',lastLogRow=null,lastLogCount=0;
 function log(t){if(!t)return;const tag=/^ERROR/.test(t)?'[ERROR]':/যুক্ত:|পৌঁছেছে|সেভ হয়েছে|কপি হয়েছে|success/i.test(t)?'[SUCCESS]':'[INFO]';
   const line=tag+' '+String(t).replace(/^ERROR: /,'');
+  /* collapse repeats (incl. A/B/A/B flapping): same line again within the
+     last few rows just bumps its ×N counter instead of spamming the log */
+  const rows=[...logEl.children].slice(-8);
+  for(const r of rows)if(r.dataset.line===line){
+    r.dataset.count=String((+r.dataset.count||1)+1);
+    r.querySelector('.logtext').textContent=line+' ×'+r.dataset.count;
+    logEl.scrollTop=logEl.scrollHeight;return}
   const row=document.createElement('div');row.className='logline';
+  row.dataset.line=line;row.dataset.count='1';
   const text=document.createElement('span');text.className='logtext';text.textContent=line;
   const btn=document.createElement('button');btn.type='button';btn.className='logcopy';btn.textContent='[ COPY ]';
   btn.title='copy this log line';btn.setAttribute('aria-label','copy this log line');
   btn.onclick=()=>copyLogText(line,btn);
-  row.append(text,btn);logEl.appendChild(row);logEl.scrollTop=logEl.scrollHeight}
+  row.append(text,btn);logEl.appendChild(row);
+  while(logEl.children.length>200)logEl.firstChild.remove();
+  logEl.scrollTop=logEl.scrollHeight}
 document.getElementById('copyAllLog').onclick=e=>{
   const lines=[...logEl.querySelectorAll('.logtext')].map(x=>x.textContent);
   if(!lines.length){const b=e.currentTarget;b.textContent='[ EMPTY ]';setTimeout(()=>{b.textContent='[ COPY ALL ]'},1600);return}
@@ -471,7 +482,8 @@ let peer,peerMain=null,peerDev=null,conn=null,myId='',saveDir=null,sending=false
 let connecting=false,connectTimer=null;
 let chain=Promise.resolve(),pendingBytes=0;const blocked=new Map(),attempts=[];
 const size=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?Math.ceil(n/1e3)+' KB':n+' B';
-const status=t=>{$('status').textContent=t;log(t)},sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let lastStatus='';
+const status=t=>{$('status').textContent=t;if(t!==lastStatus){lastStatus=t;log(t)}},sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
 const sendMsg=m=>{if(conn&&conn.open)conn.send(JSON.stringify(m))};
 /* Header speed diamonds: live transfer speed moves the two border diamonds
@@ -490,7 +502,10 @@ function setSpeedDiamond(bps){
 }
 window.__sohojSetSpeed=setSpeedDiamond;
 /* সব interface app-এর ভিতরে: permission, settings, notification */
-function toast(t){const d=document.createElement('div');d.className='toast';
+let lastToast='',lastToastAt=0;
+function toast(t){const now=Date.now();
+  if(t===lastToast&&now-lastToastAt<4000)return;lastToast=t;lastToastAt=now;
+  const d=document.createElement('div');d.className='toast';
   const a=document.createElement('div');a.className='dots';a.textContent='─ ─ ─ ─ ─ ─';
   const b=document.createElement('div');b.textContent=t;const c=document.createElement('div');c.className='dots';c.textContent='─ ─ ─ ─ ─ ─';
   d.append(a,b,c);$('toasts').append(d);setTimeout(()=>d.remove(),4500);log(t)}
@@ -607,7 +622,7 @@ const gmailId=email=>String(100000000+parseInt(sha256hex('sohojsend:'+email).sli
    hello and closes, no YES prompt. Device lists gossip inside hello, so
    once two devices meet, both learn the whole list. */
 const DEV_KEY='sohoj-send-device',DEVS_KEY='sohoj-send-devices';
-let myDevId='',probing=false,probeTimer=null;
+let myDevId='',probing=false,probeTimer=null,lastProbeAt=0;const probeTargets=new Set();
 const onlineState=new Map(); /* deviceId -> true | false | '?' */
 const normName=n=>String(n||'').trim().replace(/\s+/g,' ').slice(0,24);
 const utf8=s=>unescape(encodeURIComponent(s));
@@ -709,8 +724,10 @@ function probeDevice(d){
   return new Promise(resolve=>{
     const ap=activePeer();if(!ap||d.id===myDevId)return resolve(false);
     onlineState.set(d.id,'?');renderDevices();
+    probeTargets.add(d.id);
     let done=false;
     const finish=ok=>{if(done)return;done=true;clearTimeout(timer);
+      setTimeout(()=>probeTargets.delete(d.id),15000); /* late peer-unavailable stays silent */
       if(onlineState.get(d.id)==='?')onlineState.set(d.id,ok);
       renderDevices();resolve(ok)};
     const timer=setTimeout(()=>finish(false),7000);
@@ -725,8 +742,10 @@ function probeDevice(d){
     c.on('close',()=>finish(onlineState.get(d.id)===true));
   });
 }
-async function probeAllDevices(){
+async function probeAllDevices(force){
   if(probing||!storedGmail())return;
+  if(!force&&Date.now()-lastProbeAt<20000)return; /* open-event flaps must not re-probe */
+  lastProbeAt=Date.now();
   probing=true;
   try{for(const d of loadDevices())if(d.id!==myDevId)await probeDevice(d)}
   finally{probing=false;renderDevices()}
@@ -750,7 +769,10 @@ function ensureId(){
 }
 function destroyPeers(){
   if(conn)try{conn.close()}catch(e){}
-  conn=null;connecting=false;clearTimeout(connectTimer);
+  conn=null;connecting=false;connectTargetId='';clearTimeout(connectTimer);
+  for(const k of['main','dev']){clearTimeout(retryTimer[k]);retryTimer[k]=null;
+    retryCount[k]=0;peerState[k]='idle';peerErr[k]='';takenLogged[k]=false}
+  clearTimeout(mainRetryTimer);lastStatus='';
   for(const p of[peerMain,peerDev])if(p)try{p.destroy()}catch(e){}
   peerMain=peerDev=peer=null;
 }
@@ -795,10 +817,10 @@ $('addDev').onclick=()=>{
   if(loadDevices().some(d=>d.id===id)){toast('device already আছে');return}
   upsertDevice({name,type:newDevType,id});
   $('newDevName').value='';
-  probeAllDevices();
+  probeAllDevices(true);
 };
 $('newDevName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addDev').click()}});
-$('devCheck').onclick=()=>probeAllDevices();
+$('devCheck').onclick=()=>probeAllDevices(true);
 let idRetries=0,mainRetryTimer=null;
 let peerState={main:'idle',dev:'idle'},peerErr={main:'',dev:''},retryCount={main:0,dev:0},retryTimer={main:null,dev:null},pendingConnectId='';
 const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
@@ -813,30 +835,61 @@ function signalingMsg(){
     return 'এই device name অন্য জায়গায় খোলা আছে — device name বদলান, বা ওটা বন্ধ করুন';
   if(!navigator.onLine)return 'internet নেই — connection ফিরলে নিজে ready হবে';
   return 'signaling server-এ পৌঁছানো যাচ্ছে না — নিজে আবার চেষ্টা হচ্ছে, একটু অপেক্ষা করুন'}
+let takenLogged={main:false,dev:false},connectTargetId='';
+const hasLiveConn=p=>!!(conn&&conn.provider===p&&(conn.open||connecting));
+function announceReady(){
+  if(conn&&conn.open)status('যুক্ত: '+conn.peer.slice(-9));
+  else if(activePeer())status('online, ID ready');
+}
+function signalingDown(){
+  /* an established/connecting data connection survives signaling loss —
+     never flip its status, never tear the peer down under it */
+  if(conn&&(conn.open||connecting))return;
+  if(activePeer()){announceReady();return}
+  status(signalingMsg());
+}
+function recoverPeer(isMain){
+  const k=isMain?'main':'dev',p=isMain?peerMain:peerDev;
+  if(!p||p.destroyed){if(isMain)startMainPeer();else if(storedGmail())startDevicePeer();return}
+  if(p.open){peerState[k]='open';return}
+  if(peerState[k]==='taken'){
+    if(hasLiveConn(p)){schedulePeerRetry(isMain,'unavailable-id');return}
+    if(isMain)startMainPeer();else if(storedGmail())startDevicePeer();return}
+  if(p.disconnected){
+    /* signaling socket dropped: reconnect() reopens the SAME peer ID and
+       leaves data connections untouched. Destroy+recreate (the old code)
+       killed established connections — that was the flap loop. */
+    try{p.reconnect()}catch(e){
+      if(!hasLiveConn(p)){if(isMain)startMainPeer();else if(storedGmail())startDevicePeer();return}}
+    schedulePeerRetry(isMain,'watchdog');return}
+  schedulePeerRetry(isMain,'watchdog'); /* still connecting: check again */
+}
 function schedulePeerRetry(isMain,why){
   const k=isMain?'main':'dev';
   if(retryTimer[k])return; /* one pending retry per peer */
-  clearTimeout(retryTimer[k]);
-  const wait=Math.min(30000,2000*Math.pow(2,Math.min(retryCount[k],4)));
+  let wait;
+  if(why==='unavailable-id'&&isMain)wait=300000; /* person ID held by my other device: check in 5 min, silently */
+  else if(why==='unavailable-id')wait=Math.min(60000,5000*Math.pow(2,Math.min(retryCount[k],4)));
+  else wait=Math.min(30000,2000*Math.pow(2,Math.min(retryCount[k],4)));
   retryCount[k]++;
-  retryTimer[k]=setTimeout(()=>{retryTimer[k]=null;if(isMain)startMainPeer();else if(storedGmail())startDevicePeer()},wait);
+  retryTimer[k]=setTimeout(()=>{retryTimer[k]=null;recoverPeer(isMain)},wait);
 }
 function ensurePeers(){
-  if(!peerMain||peerMain.destroyed){if(peerState.main!=='taken')startMainPeer()}
-  else if(peerMain.disconnected){try{peerMain.reconnect()}catch(e){startMainPeer()}}
+  if(!peerMain||peerMain.destroyed){if(peerState.main!=='taken')startMainPeer();else schedulePeerRetry(true,'unavailable-id')}
+  else if(peerMain.disconnected){try{peerMain.reconnect()}catch(e){schedulePeerRetry(true,'watchdog')}}
   if(storedGmail()&&myDevId&&myDevId!==myId){
-    if(!peerDev||peerDev.destroyed){if(peerState.dev!=='taken')startDevicePeer()}
-    else if(peerDev.disconnected){try{peerDev.reconnect()}catch(e){startDevicePeer()}}
+    if(!peerDev||peerDev.destroyed){if(peerState.dev!=='taken')startDevicePeer();else schedulePeerRetry(false,'unavailable-id')}
+    else if(peerDev.disconnected){try{peerDev.reconnect()}catch(e){schedulePeerRetry(false,'watchdog')}}
   }
 }
 function attachPeer(p,isMain){
   p.on('open',()=>{
     if(p!==(isMain?peerMain:peerDev))return; /* stale peer */
     peerState[isMain?'main':'dev']='open';peerErr[isMain?'main':'dev']='';
-    retryCount[isMain?'main':'dev']=0;
+    retryCount[isMain?'main':'dev']=0;takenLogged[isMain?'main':'dev']=false;
     if(isMain)idRetries=0;
     ensureId();
-    status(conn&&conn.open?'যুক্ত: '+conn.peer.slice(-9):'online, ID ready');
+    announceReady();
     updateConnectUI();
     setTimeout(probeAllDevices,1200);scheduleProbes();
     if(pendingConnectId&&activePeer()){const id=pendingConnectId;pendingConnectId='';
@@ -866,43 +919,52 @@ function attachPeer(p,isMain){
   });
   p.on('disconnected',()=>{
     if(p!==(isMain?peerMain:peerDev))return;
+    if(peerState[isMain?'main':'dev']==='taken')return;
     peerState[isMain?'main':'dev']='down';
-    if(!activePeer())status(signalingMsg());
-    schedulePeerRetry(isMain,'disconnected')});
+    signalingDown();
+    try{p.reconnect()}catch(e){} /* same ID, data connections survive */
+    schedulePeerRetry(isMain,'watchdog')});
   p.on('error',e=>{
     if(p!==(isMain?peerMain:peerDev))return; /* stale peer */
     const k=isMain?'main':'dev';
     if(e.type==='unavailable-id'){
       peerState[k]='taken';peerErr[k]='unavailable-id';
       if(isMain&&storedGmail()&&peerDev){
-        /* another of my devices holds the person ID — normal. My device
-           ID still works; retry the person ID later in case it frees up. */
-        log('person ID অন্য device-এ চলছে, device ID ready: '+myDevId);
-        clearTimeout(mainRetryTimer);
-        mainRetryTimer=setTimeout(()=>{if(peerDev&&!peerDev.destroyed)startMainPeer()},60000);
-        if(activePeer())status('online, ID ready');
+        /* another of my devices holds the person ID — normal. Say it once,
+           retry silently in 5 min, never flip the main status. */
+        if(!takenLogged.main){takenLogged.main=true;
+          log('person ID অন্য device-এ চলছে, device ID ready: '+myDevId)}
+        announceReady();
+        schedulePeerRetry(true,'unavailable-id');
         return}
-      /* device ID (or sole person ID) taken: same gmail+device name is
-         open elsewhere (another tab/app/device). Keep retrying with
-         backoff so closing the other copy recovers by itself, and let
-         CONNECT ride whichever peer IS open meanwhile. */
-      if(activePeer())status('online, ID ready');
-      else status(signalingMsg());
-      log('ID অন্য জায়গায় খোলা: '+(isMain?myId:myDevId));
+      /* device ID (or sole person ID) taken: same gmail+device name open
+         elsewhere. One log line, silent backoff retry; closing the other
+         copy recovers by itself. CONNECT rides whichever peer is open. */
+      if(!takenLogged[k]){takenLogged[k]=true;log('ID অন্য জায়গায় খোলা: '+(isMain?myId:myDevId))}
+      signalingDown();
       schedulePeerRetry(isMain,'unavailable-id');
       return}
     if(e.type==='peer-unavailable'){
-      if(probing&&!connecting)return; /* probe timeout marks it offline */
-      clearTimeout(connectTimer);connecting=false;
+      /* probes and stale targets are silent — only the ID the user is
+         actively connecting to may report "not found" */
+      const m=String(e.message||'').match(/(\d{9})/),target=m?m[1]:'';
+      if(probing||probeTargets.has(target))return;
+      if(!connecting||(connectTargetId&&target&&target!==connectTargetId))return;
+      clearTimeout(connectTimer);connecting=false;connectTargetId='';
       if(conn&&!conn.open){const c=conn;conn=null;try{c.close()}catch(_){}}
       status('এই ID পাওয়া যায়নি');updateConnectUI('✗ ID not found — check the 9 digits');return}
-    if(peerErr[k]!==e.type)log('signaling error: '+e.type+' ('+k+')');
-    peerErr[k]=e.type;peerState[k]='down';
-    if(!activePeer())status(signalingMsg());
-    if(connecting&&!activePeer()){clearTimeout(connectTimer);connecting=false;
-      updateConnectUI('✗ '+signalingMsg())}
-    /* network/socket/server errors can leave a destroyed peer that
-       reconnect() cannot revive — recreate it with backoff. */
+    if(e.type==='webrtc')return; /* data-channel negotiation noise, peer is fine */
+    if(['invalid-id','invalid-key','browser-incompatible','ssl-unavailable'].includes(e.type)){
+      if(peerErr[k]!==e.type)log('signaling error: '+e.type+' ('+k+')');
+      peerErr[k]=e.type;peerState[k]='down';signalingDown();return}
+    /* network/socket/server/disconnected: PeerJS drops only the signaling
+       socket; established data connections stay up. Reconnect the same
+       peer — NEVER destroy+recreate under a live connection. */
+    /* no log line: status already says signaling is unreachable, once */
+    peerErr[k]=e.type;
+    if(peerState[k]!=='taken')peerState[k]='down';
+    signalingDown();
+    if(p.disconnected)try{p.reconnect()}catch(_){}
     schedulePeerRetry(isMain,e.type);
   });
 }
@@ -930,7 +992,7 @@ function wire(c){
   if(conn&&conn!==c){c.close();return}
   conn=c;try{if(c.dataChannel)c.dataChannel.binaryType='arraybuffer'}catch(e){}
   const ready=()=>{try{c.dataChannel.binaryType='arraybuffer'}catch(e){}
-    clearTimeout(connectTimer);connecting=false;
+    clearTimeout(connectTimer);connecting=false;connectTargetId='';
     const digits=c.peer.slice(-9);
     if(/^\d{9}$/.test(digits)){setPeerDigits(digits);
       try{localStorage.setItem(LAST_KEY,digits)}catch(e){}}
@@ -1089,7 +1151,7 @@ $('join').onclick=()=>{
     try{ensurePeers()}catch(e){}
     connectError(signalingMsg()+' — ready হলেই নিজে connect হবে');return}
   if(conn){try{conn.close()}catch(e){}conn=null}
-  connecting=true;updateConnectUI();
+  connecting=true;connectTargetId=id;updateConnectUI();
   status('যুক্ত হচ্ছে, অন্য ডিভাইসে অনুমতি দিন');
   const me=thisDevice();
   const c=ap.connect('sohojsend-'+id,{reliable:true,serialization:'raw',
@@ -1338,8 +1400,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(sending||
 
 try{const last=localStorage.getItem(LAST_KEY);if(/^\d{9}$/.test(last||''))setPeerDigits(last)}catch(e){}
 ensureId();updateConnectUI();
-addEventListener('offline',()=>status('offline: ID একই আছে, file বাছা যাবে, পাঠাতে internet লাগবে'));
-addEventListener('online',()=>{status('online');retryCount={main:0,dev:0};ensurePeers()});
+addEventListener('offline',()=>{if(!(conn&&conn.open))status('offline: ID একই আছে, file বাছা যাবে, পাঠাতে internet লাগবে')});
+addEventListener('online',()=>{retryCount={main:0,dev:0};ensurePeers();announceReady()});
 if(window.Peer&&window.crypto)start();else status('offline mode: ID দেখা যাচ্ছে, connect করতে internet লাগবে');
 if(!navigator.onLine)status('offline: ID একই আছে, file বাছা যাবে, পাঠাতে internet লাগবে');
 </script>
