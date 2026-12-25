@@ -707,7 +707,7 @@ function learnHello(m){
 }
 function probeDevice(d){
   return new Promise(resolve=>{
-    if(!peer||peer.destroyed||!peer.open||d.id===myDevId)return resolve(false);
+    const ap=activePeer();if(!ap||d.id===myDevId)return resolve(false);
     onlineState.set(d.id,'?');renderDevices();
     let done=false;
     const finish=ok=>{if(done)return;done=true;clearTimeout(timer);
@@ -715,7 +715,7 @@ function probeDevice(d){
       renderDevices();resolve(ok)};
     const timer=setTimeout(()=>finish(false),7000);
     let c;
-    try{c=peer.connect('sohojsend-'+d.id,{reliable:true,serialization:'raw',
+    try{c=ap.connect('sohojsend-'+d.id,{reliable:true,serialization:'raw',
       metadata:{probe:1,name:thisDevice().name,type:thisDevice().type,devId:myDevId,gmailHash:gmailHash()}})}
     catch(e){return finish(false)}
     c.on('data',data=>{try{const m=JSON.parse(data);
@@ -800,14 +800,47 @@ $('addDev').onclick=()=>{
 $('newDevName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addDev').click()}});
 $('devCheck').onclick=()=>probeAllDevices();
 let idRetries=0,mainRetryTimer=null;
+let peerState={main:'idle',dev:'idle'},peerErr={main:'',dev:''},retryCount={main:0,dev:0},retryTimer={main:null,dev:null},pendingConnectId='';
 const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
+function activePeer(){
+  if(peerDev&&!peerDev.destroyed&&peerDev.open)return peerDev;
+  if(peerMain&&!peerMain.destroyed&&peerMain.open)return peerMain;
+  return null}
+function signalingMsg(){
+  if(peerErr.dev==='unavailable-id'&&peerErr.main==='unavailable-id')
+    return 'এই Gmail + device name অন্য জায়গায় খোলা আছে — ওটা বন্ধ করুন, বা device name বদলান';
+  if(peerErr.dev==='unavailable-id')
+    return 'এই device name অন্য জায়গায় খোলা আছে — device name বদলান, বা ওটা বন্ধ করুন';
+  if(!navigator.onLine)return 'internet নেই — connection ফিরলে নিজে ready হবে';
+  return 'signaling server-এ পৌঁছানো যাচ্ছে না — নিজে আবার চেষ্টা হচ্ছে, একটু অপেক্ষা করুন'}
+function schedulePeerRetry(isMain,why){
+  const k=isMain?'main':'dev';
+  if(retryTimer[k])return; /* one pending retry per peer */
+  clearTimeout(retryTimer[k]);
+  const wait=Math.min(30000,2000*Math.pow(2,Math.min(retryCount[k],4)));
+  retryCount[k]++;
+  retryTimer[k]=setTimeout(()=>{retryTimer[k]=null;if(isMain)startMainPeer();else if(storedGmail())startDevicePeer()},wait);
+}
+function ensurePeers(){
+  if(!peerMain||peerMain.destroyed){if(peerState.main!=='taken')startMainPeer()}
+  else if(peerMain.disconnected){try{peerMain.reconnect()}catch(e){startMainPeer()}}
+  if(storedGmail()&&myDevId&&myDevId!==myId){
+    if(!peerDev||peerDev.destroyed){if(peerState.dev!=='taken')startDevicePeer()}
+    else if(peerDev.disconnected){try{peerDev.reconnect()}catch(e){startDevicePeer()}}
+  }
+}
 function attachPeer(p,isMain){
   p.on('open',()=>{
+    if(p!==(isMain?peerMain:peerDev))return; /* stale peer */
+    peerState[isMain?'main':'dev']='open';peerErr[isMain?'main':'dev']='';
+    retryCount[isMain?'main':'dev']=0;
     if(isMain)idRetries=0;
     ensureId();
     status(conn&&conn.open?'যুক্ত: '+conn.peer.slice(-9):'online, ID ready');
     updateConnectUI();
     setTimeout(probeAllDevices,1200);scheduleProbes();
+    if(pendingConnectId&&activePeer()){const id=pendingConnectId;pendingConnectId='';
+      setPeerDigits(id);setTimeout(()=>$('join').click(),300)}
   });
   p.on('connection',async c=>{
     const meta=c.metadata||{};
@@ -831,35 +864,57 @@ function attachPeer(p,isMain){
       c.on('open',()=>c.close());setTimeout(()=>c.close(),3000);toast('connection refused');return}
     wire(c);
   });
-  p.on('disconnected',()=>{if(!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch(e){}},2000)});
+  p.on('disconnected',()=>{
+    if(p!==(isMain?peerMain:peerDev))return;
+    peerState[isMain?'main':'dev']='down';
+    if(!activePeer())status(signalingMsg());
+    schedulePeerRetry(isMain,'disconnected')});
   p.on('error',e=>{
+    if(p!==(isMain?peerMain:peerDev))return; /* stale peer */
+    const k=isMain?'main':'dev';
     if(e.type==='unavailable-id'){
+      peerState[k]='taken';peerErr[k]='unavailable-id';
       if(isMain&&storedGmail()&&peerDev){
         /* another of my devices holds the person ID — normal. My device
            ID still works; retry the person ID later in case it frees up. */
         log('person ID অন্য device-এ চলছে, device ID ready: '+myDevId);
         clearTimeout(mainRetryTimer);
         mainRetryTimer=setTimeout(()=>{if(peerDev&&!peerDev.destroyed)startMainPeer()},60000);
+        if(activePeer())status('online, ID ready');
         return}
-      if(++idRetries<=3){status('এই ID অন্য জায়গায় খোলা আছে, আবার চেষ্টা হচ্ছে');
-        setTimeout(()=>{if(isMain)startMainPeer();else startDevicePeer()},3000);return}
-      status('এই ID অন্য জায়গায় চলছে। ওটা বন্ধ করে reload করুন, ID একই থাকবে');return}
+      /* device ID (or sole person ID) taken: same gmail+device name is
+         open elsewhere (another tab/app/device). Keep retrying with
+         backoff so closing the other copy recovers by itself, and let
+         CONNECT ride whichever peer IS open meanwhile. */
+      if(activePeer())status('online, ID ready');
+      else status(signalingMsg());
+      log('ID অন্য জায়গায় খোলা: '+(isMain?myId:myDevId));
+      schedulePeerRetry(isMain,'unavailable-id');
+      return}
     if(e.type==='peer-unavailable'){
       if(probing&&!connecting)return; /* probe timeout marks it offline */
       clearTimeout(connectTimer);connecting=false;
       if(conn&&!conn.open){const c=conn;conn=null;try{c.close()}catch(_){}}
       status('এই ID পাওয়া যায়নি');updateConnectUI('✗ ID not found — check the 9 digits');return}
-    status('সংযোগে সমস্যা: '+e.type);
-    if(connecting){clearTimeout(connectTimer);connecting=false;updateConnectUI('✗ connection problem: '+e.type)}
+    if(peerErr[k]!==e.type)log('signaling error: '+e.type+' ('+k+')');
+    peerErr[k]=e.type;peerState[k]='down';
+    if(!activePeer())status(signalingMsg());
+    if(connecting&&!activePeer()){clearTimeout(connectTimer);connecting=false;
+      updateConnectUI('✗ '+signalingMsg())}
+    /* network/socket/server errors can leave a destroyed peer that
+       reconnect() cannot revive — recreate it with backoff. */
+    schedulePeerRetry(isMain,e.type);
   });
 }
 function startMainPeer(){
+  peerState.main='connecting';
   if(peerMain)try{peerMain.destroy()}catch(e){}
   peerMain=new Peer('sohojsend-'+myId,{config:ICE});
   attachPeer(peerMain,true);
   if(!peerDev)peer=peerMain;
 }
 function startDevicePeer(){
+  peerState.dev='connecting';
   if(peerDev)try{peerDev.destroy()}catch(e){}
   peerDev=new Peer('sohojsend-'+myDevId,{config:ICE});
   attachPeer(peerDev,false);
@@ -1028,15 +1083,16 @@ $('join').onclick=()=>{
   if(id.length!==9){connectError('সঠিক ৯ সংখ্যার ID দিন ('+id.length+'/9)');return}
   if(id===myId||id===myDevId){connectError('এটা নিজের ID, অন্য ডিভাইসের ID দিন');return}
   try{localStorage.setItem(LAST_KEY,id)}catch(e){}
-  if(!peer||peer.destroyed||!peer.open){
-    if(peer&&peer.disconnected){try{peer.reconnect()}catch(e){}}
-    else if(!peer||peer.destroyed){try{start()}catch(e){}}
-    connectError('internet/signaling ready নয় — একটু অপেক্ষা করে আবার চাপুন');return}
+  const ap=activePeer();
+  if(!ap){
+    pendingConnectId=id; /* auto-connects the moment a peer opens */
+    try{ensurePeers()}catch(e){}
+    connectError(signalingMsg()+' — ready হলেই নিজে connect হবে');return}
   if(conn){try{conn.close()}catch(e){}conn=null}
   connecting=true;updateConnectUI();
   status('যুক্ত হচ্ছে, অন্য ডিভাইসে অনুমতি দিন');
   const me=thisDevice();
-  const c=peer.connect('sohojsend-'+id,{reliable:true,serialization:'raw',
+  const c=ap.connect('sohojsend-'+id,{reliable:true,serialization:'raw',
     metadata:{name:me.name,type:me.type,devId:myDevId,gmailHash:gmailHash()}});wire(c);
   clearTimeout(connectTimer);
   connectTimer=setTimeout(()=>{if(conn===c&&!c.open){conn=null;connecting=false;
@@ -1283,7 +1339,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&(sending||
 try{const last=localStorage.getItem(LAST_KEY);if(/^\d{9}$/.test(last||''))setPeerDigits(last)}catch(e){}
 ensureId();updateConnectUI();
 addEventListener('offline',()=>status('offline: ID একই আছে, file বাছা যাবে, পাঠাতে internet লাগবে'));
-addEventListener('online',()=>{status('online');if(!peer||peer.destroyed)start();else if(peer.disconnected)try{peer.reconnect()}catch(e){}});
+addEventListener('online',()=>{status('online');retryCount={main:0,dev:0};ensurePeers()});
 if(window.Peer&&window.crypto)start();else status('offline mode: ID দেখা যাচ্ছে, connect করতে internet লাগবে');
 if(!navigator.onLine)status('offline: ID একই আছে, file বাছা যাবে, পাঠাতে internet লাগবে');
 </script>
