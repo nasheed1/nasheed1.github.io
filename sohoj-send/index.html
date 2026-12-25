@@ -91,6 +91,35 @@ legend b{color:#f2762e;font-weight:700}
 .gmailrow input:focus{border-bottom-color:#f2762e}
 .gmailrow input::placeholder{color:#777;letter-spacing:2px}
 .gmailrow button{white-space:nowrap;color:#f2762e;font-size:clamp(11px,3.4vw,14px);letter-spacing:1px;padding:6px 2px}
+/* this device + my devices (gmail registry) */
+.devrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;min-width:0}
+.devrow .dtag{flex:none;color:#8a8a8a;font-size:clamp(8px,2.7vw,11px);letter-spacing:clamp(1px,.7vw,3px);white-space:nowrap}
+.devrow input{flex:1 1 150px;min-width:0;background:transparent;border:0;border-bottom:1px solid #555;color:#eee;
+  font:inherit;font-size:clamp(11px,3.4vw,14px);letter-spacing:1px;padding:6px 2px;outline:none;text-align:center}
+.devrow input:focus{border-bottom-color:#f2762e}
+.devrow input::placeholder{color:#777;letter-spacing:2px}
+.typebtn{flex:none;white-space:nowrap;color:#8a8a8a;border:1px solid #4a4a4a;
+  font-size:clamp(9px,2.9vw,12px);letter-spacing:1px;padding:6px 8px;min-height:36px}
+.typebtn.on{color:#101010;background:#f2762e;border-color:#f2762e;font-weight:700}
+.typebtn:hover{background:#1e1e1e;color:#f2f2f2}.typebtn.on:hover{background:#f2762e;color:#101010}
+#devList{min-width:0}
+.devitem{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-top:1px solid #2c2c2c;padding:8px 0;min-width:0}
+.devitem:first-child{border-top:0}
+.devdot{flex:none;color:#5c5c5c;font-size:13px;line-height:1}
+.devdot.on{color:#f2762e}.devdot.chk{color:#bdbdbd}
+.devmain{flex:1 1 158px;min-width:0;overflow:hidden}
+.devname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;letter-spacing:1px}
+.devsub{color:#8a8a8a;font-size:clamp(8px,2.7vw,11px);letter-spacing:clamp(1px,.6vw,2px);white-space:nowrap;overflow:hidden}
+.devsub b{color:#f2762e;font-weight:400}
+.devitem button{flex:none;white-space:nowrap;color:#d8d8d8;border:1px solid #4a4a4a;
+  font-size:clamp(9px,2.9vw,12px);letter-spacing:1px;padding:6px 8px;min-height:36px}
+.devitem button:hover{border-color:#f2762e;color:#f2762e;background:#1e1e1e}
+.devitem button:disabled{color:#555;border-color:#333;cursor:default}
+.devempty{text-align:center;color:#5c5c5c;font-size:clamp(8px,2.7vw,11px);
+  letter-spacing:clamp(1px,.9vw,4px);padding:8px 0 4px;white-space:nowrap;overflow:hidden}
+.devhead{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.devhead span{color:#bdbdbd;font-size:clamp(9px,3vw,12px);letter-spacing:clamp(1px,.7vw,3px);white-space:nowrap;overflow:hidden}
+.devhead button{flex:none;white-space:nowrap;color:#f2762e;font-size:clamp(9px,2.9vw,12px);letter-spacing:1px;padding:4px 2px;min-height:36px}
 
 /* 02 connect: terminal command block.
    Row 1: prompt rail + big centred code + clear. Dashed rule. Row 2:
@@ -265,14 +294,20 @@ fieldset.logpanel{border:1px solid #3a3a3a;margin:0;padding:8px clamp(8px,3vw,12
 <button type="button" id="my" title="copy ID">... ... ...</button>
 <div class="myid">MY ID · <b id="idMode">FIXED</b> · TAP TO COPY</div>
 <div class="gmailrow"><input id="gmailIn" type="email" inputmode="email" autocomplete="email" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="GMAIL FOR FIXED ID" aria-label="Gmail for fixed ID"><button type="button" id="setGmail">[ SET ID ]</button></div>
+<div class="devrow"><span class="dtag">THIS DEVICE</span><input id="devName" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" maxlength="24" placeholder="DEVICE NAME" aria-label="this device name"><button type="button" class="typebtn" id="typeMobile">[ MOBILE ]</button><button type="button" class="typebtn" id="typeComputer">[ COMPUTER ]</button></div>
 </fieldset>
-<fieldset class="panel"><legend><b>02</b> ▸ CONNECT</legend>
+<fieldset class="panel"><legend><b>02</b> ▸ MY DEVICES</legend>
+<div class="devhead"><span id="devCount">DEVICES · 0</span><button type="button" id="devCheck">[ ↻ CHECK ]</button></div>
+<div id="devList"></div>
+<div class="devrow"><input id="newDevName" type="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" maxlength="24" placeholder="ADD DEVICE NAME" aria-label="add device name"><button type="button" class="typebtn" id="newDevType">[ MOBILE ]</button><button type="button" class="typebtn" id="addDev" style="color:#f2762e;border-color:#f2762e">[ + ADD ]</button></div>
+</fieldset>
+<fieldset class="panel"><legend><b>03</b> ▸ CONNECT</legend>
 <div class="lbl"><span>OTHER DEVICE ID</span><span id="idCount">0/9</span></div>
 <div class="enter" id="enterBox"><div class="enter-top"><span class="otp" id="otpBox" role="group" aria-label="other device ID, 9 digits"><span class="otp-group"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 1"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 2"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 3"></span><span class="otp-group"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 4"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 5"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 6"></span><span class="otp-group"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 7"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 8"><input class="otp-digit" type="text" inputmode="numeric" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="1" placeholder="·" aria-label="ID digit 9"></span></span><input id="peerId" type="hidden"></div><div class="enter-foot"><span id="idBlocks" aria-hidden="true"></span><span class="enter-state"><span id="idState" aria-hidden="true">○ WAITING</span><button type="button" id="pastePeer" aria-label="paste copied ID" title="paste copied ID">[ PASTE ]</button><button type="button" id="clearPeer" aria-label="clear ID" title="clear" hidden>[ × ]</button></span></div></div>
 <div id="connectMsg" aria-live="polite">paste or type the other ID</div>
 <button type="button" id="join" class="off" aria-disabled="true">CONNECT →</button>
 </fieldset>
-<fieldset class="panel"><legend><b>03</b> ▸ TRANSFER</legend>
+<fieldset class="panel"><legend><b>04</b> ▸ TRANSFER</legend>
 <button type="button" id="dropBtn" aria-label="choose files"><span class="dropgrad" aria-hidden="true"><span>░▒▓</span><b class="divider-fill" aria-hidden="true"></b><span>▓▒░</span></span><span class="dropicon" aria-hidden="true">[ ↓ ]</span><span class="droptext">DROP FILES HERE</span><span class="drophint">TAP TO CHOOSE · DRAG · PASTE</span><span class="dropready" id="dropReady" aria-hidden="true"><b id="dropBar">░░░░░░░░</b>&nbsp;&nbsp;<span id="dropReadyText">READY</span></span><span class="dropgrad" aria-hidden="true"><span>░▒▓</span><b class="divider-fill" aria-hidden="true"></b><span>▓▒░</span></span></button>
 <div id="list" aria-label="drop files here"></div>
 <button type="button" id="send" class="off" aria-disabled="true">SEND FILES ▸▸</button>
@@ -295,6 +330,7 @@ async function copyLogText(text,btn){
   const done=ok=>{if(!btn)return;const old=btn.dataset.label||btn.textContent;btn.dataset.label=old;
     btn.textContent=ok?'[ COPIED ]':'[ FAILED ]';clearTimeout(btn._copyTimer);
     btn._copyTimer=setTimeout(()=>{btn.textContent=old},1600)};
+  try{if(window.SohojNative&&window.SohojNative.setClipboard){window.SohojNative.setClipboard(text);done(true);return true}}catch(e){}
   try{if(navigator.clipboard&&window.isSecureContext){await Promise.race([navigator.clipboard.writeText(text),new Promise((_,rej)=>setTimeout(()=>rej(new Error('clipboard timeout')),900))]);done(true);return true}}catch(e){}
   /* fallback without focusing an input, so no mobile keyboard opens */
   try{
@@ -431,7 +467,7 @@ log('Ready to send files...');
 const $=id=>document.getElementById(id),list=$('list'),queue=[];
 const CHUNK=128*1024,BLOCK=4*1024*1024,WINDOW=16*1024*1024,ACK=2*1024*1024;
 const MEM_LIMIT=Math.min(1.5e9,(navigator.deviceMemory||2)*256*1024*1024);
-let peer,conn=null,myId='',saveDir=null,sending=false,cur=null,incoming=null,accepted=null,deadId=null;
+let peer,peerMain=null,peerDev=null,conn=null,myId='',saveDir=null,sending=false,cur=null,incoming=null,accepted=null,deadId=null;
 let connecting=false,connectTimer=null;
 let chain=Promise.resolve(),pendingBytes=0;const blocked=new Map(),attempts=[];
 const size=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?Math.ceil(n/1e3)+' KB':n+' B';
@@ -476,14 +512,14 @@ const ask=(title,msg,yes,no)=>showModal(title,msg,[[yes,true],[no,false]],50000)
 $('gear').onclick=async()=>{
   for(;;){
     const v=await showModal('SETTINGS',
-      'MY ID : '+(myId||'...')+'\nGMAIL : '+(storedGmail()||'-')+'\nSAVE FOLDER : '+(saveDir?saveDir.name:'not chosen')+
+      'MY ID : '+(myId||'...')+'\nGMAIL : '+(storedGmail()||'-')+'\nTHIS DEVICE : '+thisDevice().name+' · '+thisDevice().type.toUpperCase()+'\nDEVICE ID : '+(myDevId||'-')+'\nSAVE FOLDER : '+(saveDir?saveDir.name:'not chosen')+
       '\nWITHOUT FOLDER, MAX FILE : '+size(MEM_LIMIT),
       [['SAVE FOLDER','dir'],['CLEAR LOG','log'],['RESET ID','newid'],['CLOSE','close']]);
     if(v==='dir'){await pickSaveDir();continue}
     if(v==='log'){logEl.textContent='';toast('log cleared');continue}
     if(v==='newid'){
       const yes=await ask('RESET ID ?','ID fixed আছে, refresh-এ বদলায় না।\nReset করলে নতুন random ID হবে।','YES','NO');
-      if(yes===true){try{localStorage.removeItem(ID_KEY);localStorage.removeItem(GMAIL_KEY)}catch(e){} $('gmailIn').value=''; if(conn)conn.close();conn=null;if(peer)peer.destroy();idRetries=0;start();toast('reset done, new ID: '+myId)}
+      if(yes===true){try{localStorage.removeItem(ID_KEY);localStorage.removeItem(GMAIL_KEY)}catch(e){} $('gmailIn').value=''; restartPeer();toast('reset done, new ID: '+myId)}
       continue}
     break;
   }
@@ -561,6 +597,144 @@ function sha256hex(ascii){
   return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
 }
 const gmailId=email=>String(100000000+parseInt(sha256hex('sohojsend:'+email).slice(0,8),16)%900000000);
+/* ---- Gmail device registry (no server, no OTP) ----
+   Person ID  = gmailId(gmail)          -> the searchable fixed ID.
+   Device ID  = hash(gmail + device name)-> each device registers its own
+   PeerJS ID, so phone + PC on one Gmail never collide. The first device
+   online also holds the person ID; connecting to the person ID reaches
+   that device, connecting to a device ID reaches that exact device.
+   Presence = a probe connection (metadata.probe): the other side answers
+   hello and closes, no YES prompt. Device lists gossip inside hello, so
+   once two devices meet, both learn the whole list. */
+const DEV_KEY='sohoj-send-device',DEVS_KEY='sohoj-send-devices';
+let myDevId='',probing=false,probeTimer=null;
+const onlineState=new Map(); /* deviceId -> true | false | '?' */
+const normName=n=>String(n||'').trim().replace(/\s+/g,' ').slice(0,24);
+const utf8=s=>unescape(encodeURIComponent(s));
+const deviceIdFor=(email,name)=>String(100000000+parseInt(sha256hex(utf8('sohojsend-device:'+email+':'+normName(name).toLowerCase())).slice(0,8),16)%900000000);
+const gmailHash=()=>{const g=storedGmail();return g?sha256hex('sohojsend:'+g).slice(0,16):''};
+function detectDevice(){
+  const ua=navigator.userAgent||'';
+  if(/Android/i.test(ua))return{name:'Android Phone',type:'mobile'};
+  if(/iPhone/i.test(ua))return{name:'iPhone',type:'mobile'};
+  if(/iPad/i.test(ua))return{name:'iPad',type:'mobile'};
+  if(/Windows/i.test(ua))return{name:'Windows PC',type:'computer'};
+  if(/Macintosh|Mac OS/i.test(ua))return{name:'Mac',type:'computer'};
+  if(/Linux/i.test(ua))return{name:'Linux PC',type:'computer'};
+  return{name:'This Device',type:matchMedia('(pointer:coarse)').matches?'mobile':'computer'};
+}
+function thisDevice(){
+  try{const d=JSON.parse(localStorage.getItem(DEV_KEY)||'null');
+    if(d&&normName(d.name)&&(d.type==='mobile'||d.type==='computer'))return{name:normName(d.name),type:d.type}}catch(e){}
+  const d=detectDevice();saveThisDevice(d);return d;
+}
+function saveThisDevice(d){try{localStorage.setItem(DEV_KEY,JSON.stringify(d))}catch(e){}}
+function loadDevices(){
+  const g=storedGmail();if(!g)return[];
+  try{const all=JSON.parse(localStorage.getItem(DEVS_KEY)||'{}');
+    const list=Array.isArray(all[g])?all[g]:[];
+    return list.filter(d=>d&&normName(d.name)&&/^\d{9}$/.test(d.id||''))
+      .map(d=>({name:normName(d.name),type:d.type==='computer'?'computer':'mobile',id:d.id}))}catch(e){return[]}
+}
+function saveDevices(list){
+  const g=storedGmail();if(!g)return;
+  try{const all=JSON.parse(localStorage.getItem(DEVS_KEY)||'{}');all[g]=list;
+    localStorage.setItem(DEVS_KEY,JSON.stringify(all))}catch(e){}
+}
+function upsertDevice(dev){
+  if(!storedGmail()||!dev||!/^\d{9}$/.test(dev.id||''))return;
+  const list=loadDevices(),i=list.findIndex(d=>d.id===dev.id);
+  const entry={name:normName(dev.name)||'Device',type:dev.type==='computer'?'computer':'mobile',id:dev.id};
+  if(i>=0)list[i]=entry;else list.push(entry);
+  saveDevices(list);renderDevices();
+}
+function syncSelfDevice(){
+  const g=storedGmail(),me=thisDevice();
+  myDevId=g?deviceIdFor(g,me.name):'';
+  if(g)upsertDevice({name:me.name,type:me.type,id:myDevId});
+  const inp=$('devName');
+  if(inp&&document.activeElement!==inp)inp.value=me.name;
+  $('typeMobile').classList.toggle('on',me.type==='mobile');
+  $('typeComputer').classList.toggle('on',me.type==='computer');
+  renderDevices();
+}
+function renderDevices(){
+  const box=$('devList');if(!box)return;
+  const g=storedGmail(),list=loadDevices();
+  $('devCount').textContent='DEVICES · '+list.length+(g?'':' · NO GMAIL');
+  box.textContent='';
+  if(!list.length){
+    const e=document.createElement('div');e.className='devempty';
+    e.textContent=g?'○ NO DEVICES YET':'○ SET GMAIL FIRST';box.append(e);return}
+  const sorted=[...list].sort((a,b)=>(b.id===myDevId)-(a.id===myDevId)||a.name.localeCompare(b.name));
+  for(const d of sorted){
+    const self=d.id===myDevId,st=self?true:onlineState.get(d.id);
+    const row=document.createElement('div');row.className='devitem';
+    const dot=document.createElement('span');
+    dot.className='devdot'+(st===true?' on':st==='?'?' chk':'');
+    dot.textContent=st===true?'●':st==='?'?'◐':'○';
+    const main=document.createElement('div');main.className='devmain';
+    const nm=document.createElement('div');nm.className='devname';nm.textContent=d.name;
+    const sub=document.createElement('div');sub.className='devsub';
+    sub.innerHTML=(d.type==='computer'?'COMPUTER':'MOBILE')+' · '+fmtId(d.id)+
+      (self?' · <b>THIS DEVICE</b>':st===true?' · <b>ONLINE</b>':st==='?'?' · CHECKING':' · OFFLINE');
+    main.append(nm,sub);row.append(dot,main);
+    if(!self){
+      const go=document.createElement('button');go.type='button';go.textContent='[ CONNECT ]';
+      go.onclick=()=>{setPeerDigits(d.id);$('join').click()};
+      const del=document.createElement('button');del.type='button';del.textContent='[ × ]';
+      del.title='remove device';del.setAttribute('aria-label','remove '+d.name);
+      del.onclick=()=>{saveDevices(loadDevices().filter(x=>x.id!==d.id));onlineState.delete(d.id);renderDevices()};
+      row.append(go,del);
+    }
+    box.append(row);
+  }
+}
+function helloMsg(){
+  const me=thisDevice();
+  return{t:'hello',name:me.name,type:me.type,devId:myDevId,gmailHash:gmailHash(),
+    devices:loadDevices()};
+}
+function learnHello(m){
+  if(!m||m.gmailHash!==gmailHash()||!gmailHash())return;
+  if(/^\d{9}$/.test(m.devId||'')&&m.devId!==myDevId){
+    onlineState.set(m.devId,true);
+    upsertDevice({name:m.name,type:m.type,id:m.devId});
+  }
+  if(Array.isArray(m.devices))for(const d of m.devices.slice(0,50))
+    if(d&&d.id!==myDevId)upsertDevice(d);
+  renderDevices();
+}
+function probeDevice(d){
+  return new Promise(resolve=>{
+    if(!peer||peer.destroyed||!peer.open||d.id===myDevId)return resolve(false);
+    onlineState.set(d.id,'?');renderDevices();
+    let done=false;
+    const finish=ok=>{if(done)return;done=true;clearTimeout(timer);
+      if(onlineState.get(d.id)==='?')onlineState.set(d.id,ok);
+      renderDevices();resolve(ok)};
+    const timer=setTimeout(()=>finish(false),7000);
+    let c;
+    try{c=peer.connect('sohojsend-'+d.id,{reliable:true,serialization:'raw',
+      metadata:{probe:1,name:thisDevice().name,type:thisDevice().type,devId:myDevId,gmailHash:gmailHash()}})}
+    catch(e){return finish(false)}
+    c.on('data',data=>{try{const m=JSON.parse(data);
+      if(m.t==='hello'){learnHello(m);onlineState.set(d.id,true);finish(true)}}catch(e){}
+      try{c.close()}catch(e){}});
+    c.on('error',()=>finish(false));
+    c.on('close',()=>finish(onlineState.get(d.id)===true));
+  });
+}
+async function probeAllDevices(){
+  if(probing||!storedGmail())return;
+  probing=true;
+  try{for(const d of loadDevices())if(d.id!==myDevId)await probeDevice(d)}
+  finally{probing=false;renderDevices()}
+}
+function scheduleProbes(){
+  clearTimeout(probeTimer);
+  probeTimer=setTimeout(()=>{probeAllDevices();scheduleProbes()},45000);
+}
 function ensureId(){
   const gmail=storedGmail();
   if(gmail){myId=gmailId(gmail);saveId(myId);
@@ -570,43 +744,132 @@ function ensureId(){
     if(!myId){const a=new Uint32Array(1);crypto.getRandomValues(a);myId=String(100000000+a[0]%900000000);saveId(myId)}
     $('idMode').textContent='RANDOM'}
   $('my').textContent=myId.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3');
+  syncSelfDevice();
   updateConnectUI();
   return myId;
 }
-function restartPeer(){if(conn)conn.close();conn=null;if(peer)peer.destroy();idRetries=0;start()}
+function destroyPeers(){
+  if(conn)try{conn.close()}catch(e){}
+  conn=null;connecting=false;clearTimeout(connectTimer);
+  for(const p of[peerMain,peerDev])if(p)try{p.destroy()}catch(e){}
+  peerMain=peerDev=peer=null;
+}
+function restartPeer(){destroyPeers();idRetries=0;start()}
 $('setGmail').onclick=()=>{
   const email=$('gmailIn').value.trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('ঠিক Gmail দিন');return}
   try{localStorage.setItem(GMAIL_KEY,email)}catch(e){log('ERROR: Gmail save করা যায়নি, browser storage বন্ধ');return}
   restartPeer();toast('fixed ID: '+myId)};
 $('gmailIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('setGmail').click()}});
-let idRetries=0;
-function start(){
-  ensureId();
-  peer=new Peer('sohojsend-'+myId,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]}});
-  peer.on('open',()=>{idRetries=0;ensureId();status(conn&&conn.open?'যুক্ত: '+conn.peer.slice(-9):'online, ID ready');updateConnectUI()});
-  peer.on('connection',async c=>{
+/* this-device name/type */
+function applyDeviceChange(next,restart){
+  const oldId=myDevId;
+  saveThisDevice(next);
+  if(storedGmail()&&oldId&&oldId!==deviceIdFor(storedGmail(),next.name))
+    saveDevices(loadDevices().filter(d=>d.id!==oldId));
+  syncSelfDevice();
+  if(restart&&storedGmail())restartPeer();
+}
+$('devName').addEventListener('change',()=>{
+  const name=normName($('devName').value);
+  if(!name){syncSelfDevice();return}
+  if(name!==thisDevice().name){applyDeviceChange({name,type:thisDevice().type},true);
+    toast('device: '+name+' · '+myDevId)}
+});
+$('devName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('devName').blur()}});
+$('typeMobile').onclick=()=>applyDeviceChange({name:thisDevice().name,type:'mobile'},false);
+$('typeComputer').onclick=()=>applyDeviceChange({name:thisDevice().name,type:'computer'},false);
+let newDevType='mobile';
+$('newDevType').onclick=()=>{
+  newDevType=newDevType==='mobile'?'computer':'mobile';
+  $('newDevType').textContent='[ '+newDevType.toUpperCase()+' ]';
+  $('newDevType').classList.add('on');
+};
+$('addDev').onclick=()=>{
+  const g=storedGmail();
+  if(!g){toast('আগে Gmail set করুন');return}
+  const name=normName($('newDevName').value);
+  if(!name){toast('device name দিন');return}
+  const id=deviceIdFor(g,name);
+  if(id===myDevId){toast('এটাই এই device');return}
+  if(loadDevices().some(d=>d.id===id)){toast('device already আছে');return}
+  upsertDevice({name,type:newDevType,id});
+  $('newDevName').value='';
+  probeAllDevices();
+};
+$('newDevName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addDev').click()}});
+$('devCheck').onclick=()=>probeAllDevices();
+let idRetries=0,mainRetryTimer=null;
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
+function attachPeer(p,isMain){
+  p.on('open',()=>{
+    if(isMain)idRetries=0;
+    ensureId();
+    status(conn&&conn.open?'যুক্ত: '+conn.peer.slice(-9):'online, ID ready');
+    updateConnectUI();
+    setTimeout(probeAllDevices,1200);scheduleProbes();
+  });
+  p.on('connection',async c=>{
+    const meta=c.metadata||{};
+    if(meta.probe){
+      /* presence probe: answer hello, learn the device, close. No prompt. */
+      if(meta.gmailHash&&meta.gmailHash===gmailHash()&&/^\d{9}$/.test(meta.devId||'')){
+        onlineState.set(meta.devId,true);
+        upsertDevice({name:meta.name,type:meta.type,id:meta.devId});
+      }
+      const reply=()=>{try{c.send(JSON.stringify(helloMsg()))}catch(e){}
+        setTimeout(()=>{try{c.close()}catch(e){}},400)};
+      c.open?reply():c.on('open',reply);
+      return;
+    }
     const now=Date.now();while(attempts.length&&now-attempts[0]>60000)attempts.shift();attempts.push(now);
     if(conn||attempts.length>5||(blocked.get(c.peer)||0)>now){c.on('open',()=>c.close());setTimeout(()=>c.close(),3000);return}
-    const ok=await ask('CONNECT ?','ID '+c.peer.slice(-9)+'\nযুক্ত হতে চায়। অনুমতি দেবেন?','YES','NO');
+    const who=meta.name?meta.name+' · '+String(meta.type||'').toUpperCase()+'\nID '+c.peer.slice(-9):'ID '+c.peer.slice(-9);
+    const ok=await ask('CONNECT ?',who+'\nযুক্ত হতে চায়। অনুমতি দেবেন?','YES','NO');
     if(ok!==true){
       if(ok===false)blocked.set(c.peer,Date.now()+120000);
       c.on('open',()=>c.close());setTimeout(()=>c.close(),3000);toast('connection refused');return}
     wire(c);
   });
-  peer.on('disconnected',()=>{if(!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000)});
-  peer.on('error',e=>{
+  p.on('disconnected',()=>{if(!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch(e){}},2000)});
+  p.on('error',e=>{
     if(e.type==='unavailable-id'){
-      // একই ID অন্য tab/device-এ খোলা থাকলে একটু পরে আবার চেষ্টা, ID বদলাবে না
-      if(++idRetries<=3){status('এই ID অন্য জায়গায় খোলা আছে, আবার চেষ্টা হচ্ছে');peer.destroy();setTimeout(start,3000);return}
+      if(isMain&&storedGmail()&&peerDev){
+        /* another of my devices holds the person ID — normal. My device
+           ID still works; retry the person ID later in case it frees up. */
+        log('person ID অন্য device-এ চলছে, device ID ready: '+myDevId);
+        clearTimeout(mainRetryTimer);
+        mainRetryTimer=setTimeout(()=>{if(peerDev&&!peerDev.destroyed)startMainPeer()},60000);
+        return}
+      if(++idRetries<=3){status('এই ID অন্য জায়গায় খোলা আছে, আবার চেষ্টা হচ্ছে');
+        setTimeout(()=>{if(isMain)startMainPeer();else startDevicePeer()},3000);return}
       status('এই ID অন্য জায়গায় চলছে। ওটা বন্ধ করে reload করুন, ID একই থাকবে');return}
     if(e.type==='peer-unavailable'){
+      if(probing&&!connecting)return; /* probe timeout marks it offline */
       clearTimeout(connectTimer);connecting=false;
       if(conn&&!conn.open){const c=conn;conn=null;try{c.close()}catch(_){}}
       status('এই ID পাওয়া যায়নি');updateConnectUI('✗ ID not found — check the 9 digits');return}
     status('সংযোগে সমস্যা: '+e.type);
     if(connecting){clearTimeout(connectTimer);connecting=false;updateConnectUI('✗ connection problem: '+e.type)}
   });
+}
+function startMainPeer(){
+  if(peerMain)try{peerMain.destroy()}catch(e){}
+  peerMain=new Peer('sohojsend-'+myId,{config:ICE});
+  attachPeer(peerMain,true);
+  if(!peerDev)peer=peerMain;
+}
+function startDevicePeer(){
+  if(peerDev)try{peerDev.destroy()}catch(e){}
+  peerDev=new Peer('sohojsend-'+myDevId,{config:ICE});
+  attachPeer(peerDev,false);
+  peer=peerDev; /* outgoing + probes ride the device peer */
+}
+function start(){
+  ensureId();
+  startMainPeer();
+  if(storedGmail()&&myDevId&&myDevId!==myId)startDevicePeer();
+  else{peerDev=null;peer=peerMain}
 }
 function wire(c){
   if(conn&&conn!==c){c.close();return}
@@ -616,6 +879,7 @@ function wire(c){
     const digits=c.peer.slice(-9);
     if(/^\d{9}$/.test(digits)){setPeerDigits(digits);
       try{localStorage.setItem(LAST_KEY,digits)}catch(e){}}
+    try{c.send(JSON.stringify(helloMsg()))}catch(e){}
     notify('যুক্ত: '+digits);refresh();updateConnectUI()};
   c.open?ready():c.on('open',ready);
   c.on('data',onData);
@@ -646,14 +910,14 @@ function updateConnectUI(msg){
   otpCells().forEach((c,i)=>{const v=d[i]||'';if(c.value!==v)c.value=v;c.disabled=connected||connecting});
   document.querySelectorAll('.otp-group').forEach((g,gi)=>g.classList.toggle('full',n>=(gi+1)*3));
   box.classList.toggle('locked',connected||connecting);
-   box.classList.toggle('ready',n===9&&d!==myId&&!connected&&!connecting);
+   box.classList.toggle('ready',n===9&&d!==myId&&d!==myDevId&&!connected&&!connecting);
   join.classList.remove('off','ready','busy','connected');
   let state,btn,note;
   if(connected){state='● CONNECTED';btn='[ DISCONNECT ]';join.classList.add('connected');
     note='connected: '+fmtId(conn.peer.slice(-9))}
   else if(connecting){state='◐ CONNECTING';btn='[ CANCEL ]';join.classList.add('busy');
     note='connecting… other device must press YES'}
-  else if(n===9&&d===myId){state='✗ OWN ID';btn='CONNECT →';join.classList.add('off');
+  else if(n===9&&(d===myId||d===myDevId)){state='✗ OWN ID';btn='CONNECT →';join.classList.add('off');
     note='this is your own ID — enter the other device ID'}
   else if(n===9){state='✓ READY';btn='CONNECT →';join.classList.add('ready');
     note='ready — press CONNECT or Enter'}
@@ -704,6 +968,9 @@ otpCells().forEach((cell,i)=>{
 $('clearPeer').onclick=()=>{setPeerDigits('');focusOtp(0)};
 $('pastePeer').onclick=async()=>{
   const btn=$('pastePeer'),label=btn.textContent;
+  if(window.SohojNative&&window.SohojNative.getClipboard){try{const digits=String(window.SohojNative.getClipboard()||'').replace(/\D/g,'');
+    if(!digits){updateConnectUI('✗ clipboard-এ কোনো code নেই — আগে code copy করুন');return}
+    const all=digits.length>9?digits.slice(-9):digits;setPeerDigits(all);focusOtp(Math.min(all.length,8));return}catch(e){}}
   /* No Clipboard API at all (some file/content:// opens): the browser
      cannot even show a permission prompt — say so plainly, no keyboard. */
   if(!navigator.clipboard||!navigator.clipboard.readText){
@@ -759,7 +1026,7 @@ $('join').onclick=()=>{
   const id=peerDigits();
   setPeerDigits(id);
   if(id.length!==9){connectError('সঠিক ৯ সংখ্যার ID দিন ('+id.length+'/9)');return}
-  if(id===myId){connectError('এটা নিজের ID, অন্য ডিভাইসের ID দিন');return}
+  if(id===myId||id===myDevId){connectError('এটা নিজের ID, অন্য ডিভাইসের ID দিন');return}
   try{localStorage.setItem(LAST_KEY,id)}catch(e){}
   if(!peer||peer.destroyed||!peer.open){
     if(peer&&peer.disconnected){try{peer.reconnect()}catch(e){}}
@@ -768,7 +1035,9 @@ $('join').onclick=()=>{
   if(conn){try{conn.close()}catch(e){}conn=null}
   connecting=true;updateConnectUI();
   status('যুক্ত হচ্ছে, অন্য ডিভাইসে অনুমতি দিন');
-  const c=peer.connect('sohojsend-'+id,{reliable:true,serialization:'raw'});wire(c);
+  const me=thisDevice();
+  const c=peer.connect('sohojsend-'+id,{reliable:true,serialization:'raw',
+    metadata:{name:me.name,type:me.type,devId:myDevId,gmailHash:gmailHash()}});wire(c);
   clearTimeout(connectTimer);
   connectTimer=setTimeout(()=>{if(conn===c&&!c.open){conn=null;connecting=false;
     try{c.close()}catch(e){}
@@ -777,6 +1046,7 @@ $('join').onclick=()=>{
 };
 $('my').onclick=async()=>{
   if(!/^\d{9}$/.test(myId||'')){status('ID তৈরি হচ্ছে, একটু পরে আবার চাপুন');return}
+  try{if(window.SohojNative&&window.SohojNative.setClipboard){window.SohojNative.setClipboard(myId);notify('ID কপি হয়েছে');return}}catch(e){}
   /* 1) Clipboard API (https/localhost) */
   try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(myId);notify('ID কপি হয়েছে');return}}catch(e){}
   /* 2) fallback: লুকানো textarea + execCommand (file:// ও পুরোনো browser-এ কাজ করে) */
@@ -891,6 +1161,7 @@ async function handle(d){
     return;
   }
   let m;try{m=JSON.parse(d)}catch(e){return}
+  if(m.t==='hello'){learnHello(m);return}
   if(m.t==='ack'){if(cur&&cur.id===m.id&&Number.isSafeInteger(m.n)){cur.acked=Math.max(cur.acked,m.n);cur.lastAck=Date.now()}return}
   if(m.t==='accept'||m.t==='reject'){
     if(cur&&cur.phase==='offer'&&cur.bid===m.bid){cur.result=m.t==='accept'?'accept':'reject';cur.reason=m.reason;cur.wake&&cur.wake()}return}
@@ -937,6 +1208,34 @@ async function handle(d){
     incoming=null;
     try{
       if(f.w){await f.w.close();f.row.done('সেভ হয়েছে')}
+      else if(window.SohojNative&&window.SohojNative.saveBegin){
+        const tok=window.SohojNative.saveBegin(f.name);
+        try{
+          for(const part of f.parts){
+            const u8=part instanceof Uint8Array?part:new Uint8Array(part);
+            for(let i=0;i<u8.length;i+=262144){
+              const s=u8.subarray(i,i+262144);let bin='';
+              for(let j=0;j<s.length;j+=32768)bin+=String.fromCharCode.apply(null,s.subarray(j,j+32768));
+              if(!window.SohojNative.saveChunk(tok,btoa(bin)))throw new Error('native save failed');
+            }
+          }
+          if(!window.SohojNative.saveEnd(tok))throw new Error('native save failed');
+        }catch(e){try{window.SohojNative.saveAbort(tok)}catch(_){}throw e}
+        f.parts=[];f.row.done('সেভ হয়েছে (Downloads/SohojSend)');
+      }
+      else if((window.SohojNative&&window.SohojNative.postMessage)||(window.ipc&&window.ipc.postMessage)){
+        const bridge=window.SohojNative&&window.SohojNative.postMessage?window.SohojNative:window.ipc;
+        const post=o=>bridge.postMessage(JSON.stringify(o));
+        post({kind:'save-begin',name:f.name});
+        const u8=new Uint8Array(await new Blob(f.parts).arrayBuffer());
+        for(let i=0;i<u8.length;i+=196608){
+          let s='';const sub=u8.subarray(i,i+196608);
+          for(let j=0;j<sub.length;j+=32768)s+=String.fromCharCode.apply(null,sub.subarray(j,j+32768));
+          post({kind:'save-chunk',data:btoa(s)});
+        }
+        post({kind:'save-end'});
+        f.row.done('সেভ হয়েছে: Downloads/SohojSend');f.parts=[];
+      }
       else{
         const url=URL.createObjectURL(new Blob(f.parts)),a=document.createElement('a');
         a.href=url;a.download=f.name;a.textContent=' সেভ করুন';
@@ -949,6 +1248,7 @@ async function handle(d){
   }
 }
 async function pickSaveDir(){
+  if(window.SohojNative||window.ipc){notify('সেভ হবে Downloads/SohojSend ফোল্ডারে');return}
   if(!window.showDirectoryPicker){notify('এই ব্রাউজারে ফোল্ডার বাছা যায় না। '+size(MEM_LIMIT)+' পর্যন্ত ফাইল নিতে পারবে');return}
   try{saveDir=await showDirectoryPicker({mode:'readwrite'});$('dir').textContent='[ '+saveDir.name+' ]';notify('save folder: '+saveDir.name)}catch(e){}
 }
